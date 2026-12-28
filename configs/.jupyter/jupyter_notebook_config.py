@@ -263,7 +263,9 @@ c.NotebookApp.port = 1028
 ## Supply overrides for the tornado.web.Application that the Jupyter notebook
 #  uses.
 #c.NotebookApp.tornado_settings = {}
-c.NotebookApp.terminals_enabled = True
+# Disabled by default for security; enable only on a trusted local-only server.
+# Never commit ~/.jupyter/jupyter_notebook_config.json (password hashes).
+c.NotebookApp.terminals_enabled = False
 
 ## Whether to trust or not X-Scheme/X-Forwarded-Proto and X-Real-Ip/X-Forwarded-
 #  For headerssent by the upstream reverse proxy. Necessary if the proxy handles

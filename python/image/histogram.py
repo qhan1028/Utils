@@ -26,7 +26,7 @@ def postprocess(y, im_yuv):
     if im_yuv is None:
         return y
     else:
-        return replaceY(y, ori_yuv)
+        return replaceY(y, im_yuv)
 
 
 def plotResult(bars, row, col, figsize=(8, 6)):
@@ -51,8 +51,8 @@ def HE(im, plot=False):
     y_he = cv2.equalizeHist(y)
 
     if plot:
-        ori_hist, _ = np.histogram(y, bins=range(256 + 1), normed=True)
-        res_hist, _ = np.histogram(y_he, bins=range(256 + 1), normed=True)
+        ori_hist, _ = np.histogram(y, bins=range(256 + 1), density=True)
+        res_hist, _ = np.histogram(y_he, bins=range(256 + 1), density=True)
         ori_cdf = np.cumsum(ori_hist)
         res_cdf = np.cumsum(res_hist)
         plotResult([ori_hist, res_hist, ori_cdf, res_cdf], 2, 2)
@@ -66,8 +66,8 @@ def HS(original_im, target_im, plot=False):
     tar_y, tar_yuv = preprocess(target_im)
     
     # get histogram, cdf
-    ori_hist, index = np.histogram(ori_y, bins=range(256 + 1), normed=True)
-    tar_hist, index = np.histogram(tar_y, bins=range(256 + 1), normed=True)
+    ori_hist, index = np.histogram(ori_y, bins=range(256 + 1), density=True)
+    tar_hist, index = np.histogram(tar_y, bins=range(256 + 1), density=True)
     ori_cdf = np.cumsum(ori_hist)
     tar_cdf = np.cumsum(tar_hist)
     
@@ -89,7 +89,7 @@ def HS(original_im, target_im, plot=False):
     res_y = mapping[ori_y]
     
     if plot:
-        res_hist, _ = np.histogram(res_y, bins=range(256 + 1), normed=True)
+        res_hist, _ = np.histogram(res_y, bins=range(256 + 1), density=True)
         res_cdf = np.cumsum(res_hist)
         plotResult([ori_hist, tar_hist, res_hist, ori_cdf, tar_cdf, res_cdf], 2, 3)
     
@@ -102,6 +102,6 @@ def MM(original_im, target_im):
     tar_y, tar_yuv = preprocess(target_im)
 
     diff = int(round(np.mean(tar_y) - np.mean(ori_y)))
-    res_y = np.clip(ori_y.astype(np.int) + diff, 0, 255).astype(np.uint8)
+    res_y = np.clip(ori_y.astype(int) + diff, 0, 255).astype(np.uint8)
 
     return postprocess(res_y, ori_yuv)

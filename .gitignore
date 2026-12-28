@@ -1,0 +1,31 @@
+# Secrets, credentials, and shell history (never commit)
+configs/.jupyter/jupyter_notebook_config.json
+configs/.jupyter/jupyter_server_config.json
+configs/.jupyter/*_config.json
+configs/.jupyter/nbsignatures.db
+configs/.jupyter/notebook_secret
+configs/.jupyter/runtime/
+.env
+.env.*
+*.key
+*.pem
+*secret*
+*credential*
+.zsh_history
+.bash_history
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
