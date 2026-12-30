@@ -3,12 +3,6 @@ parse_git_branch() {
      git branch 2> /dev/null | sed -e '/^[^*]/d' -e 's/* \(.*\)/ [\1]/'
 }
 
-# Connect to ailabs workstation
-function ailabs()
-{
-    ssh qhan@${1}.corp.ailabs.tw
-}
-
 # Clean scripts for docker
 function clean_containers()
 {
@@ -43,9 +37,8 @@ function clean()
     esac
 }
 
-# Common ailas
-alias p='ps -u qhan -F'
-alias rm='rm -r'
+# Common aliases
+alias p='ps -u "$USER" -F'
 alias ll='ls -liahF'
 alias d='du -h -d 1 | sort -h'
 alias h='cd ~'

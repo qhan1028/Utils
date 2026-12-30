@@ -1,66 +1,104 @@
-#!/bin/sh
+#!/usr/bin/env bash
+set -euo pipefail
 
-REPO_SCRIPT_DIR=$(dirname $0)
-REPO_CONFIG_DIR=${REPO_SCRIPT_DIR}/../configs
+REPO_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_CONFIG_DIR="${REPO_SCRIPT_DIR}/../configs"
+HOME_DIR="${HOME}"
 
-HOME_DIR=$(echo ~)
+# Files and patterns that must never be copied into this public repository:
+# - Jupyter password/token configs (jupyter_notebook_config.json, jupyter_server_config.json, *_config.json)
+# - Shell histories (.zsh_history, .bash_history)
+# - Credentials, keys, secrets, runtime cookies/signatures
+SECRET_EXCLUDES=(
+  "jupyter_notebook_config.json"
+  "jupyter_server_config.json"
+  "*_config.json"
+  "*.key"
+  "*.pem"
+  "*secret*"
+  "*credential*"
+  "*credentials*"
+  "*token*"
+  ".zsh_history"
+  ".bash_history"
+  "nbsignatures.db"
+  "notebook_secret"
+  "runtime"
+  "lab/workspaces"
+)
 
-case ${1} in
+copy_if_safe() {
+  local src="$1"
+  local dst="$2"
+  local base
+  base="$(basename "${src}")"
+
+  for pat in "${SECRET_EXCLUDES[@]}"; do
+    # shellcheck disable=SC2053
+    if [[ "${base}" == ${pat} ]]; then
+      echo "Skipping sensitive file: ${src}" >&2
+      return 0
+    fi
+  done
+
+  if [[ -e "${src}" ]]; then
+    echo "Copy: $(cp -v "${src}" "${dst}")"
+  fi
+}
+
+case "${1:-}" in
 
   zsh)
-    CONFIG_NAME=.zshrc
-    LOCAL_CONFIG_PATH=${HOME_DIR}/${CONFIG_NAME}
-    if [[ -e ${LOCAL_CONFIG_PATH} ]];
-    then
-      echo Copy: $(cp -v ${LOCAL_CONFIG_PATH} ${REPO_CONFIG_DIR}/${CONFIG_NAME});
-    fi
+    CONFIG_NAME=".zshrc"
+    copy_if_safe "${HOME_DIR}/${CONFIG_NAME}" "${REPO_CONFIG_DIR}/${CONFIG_NAME}"
 
-    PROFILE_NAME=.zprofile
-    LOCAL_PROFILE_PATH=${HOME_DIR}/${PROFILE_NAME}
-    if [[ -e ${LOCAL_PROFILE_PATH} ]];
-    then
-      echo Copy: $(cp -v ${LOCAL_PROFILE_PATH} ${REPO_CONFIG_DIR}/${PROFILE_NAME});
-    fi
+    PROFILE_NAME=".zprofile"
+    copy_if_safe "${HOME_DIR}/${PROFILE_NAME}" "${REPO_CONFIG_DIR}/${PROFILE_NAME}"
 
-    THEME_NAME=qhan.zsh-theme
-    LOCAL_THEME_PATH=${HOME_DIR}/.oh-my-zsh/custom/themes/${THEME_NAME}
-    if [[ -e ${LOCAL_THEME_PATH} ]];
-    then
-      echo Copy: $(cp -v ${LOCAL_THEME_PATH} ${REPO_CONFIG_DIR}/${THEME_NAME});
-    fi
+    THEME_NAME="qhan.zsh-theme"
+    LOCAL_THEME_PATH="${HOME_DIR}/.oh-my-zsh/custom/themes/${THEME_NAME}"
+    copy_if_safe "${LOCAL_THEME_PATH}" "${REPO_CONFIG_DIR}/${THEME_NAME}"
     ;;
 
   bash)
-    CONFIG_NAME=.basharc
-    LOCAL_CONFIG_PATH=${HOME_DIR}/${CONFIG_NAME}
-    if [[ -e ${LOCAL_CONFIG_PATH} ]];
-    then
-      echo Copy: $(cp -v ${LOCAL_CONFIG_PATH} ${REPO_CONFIG_DIR}/${CONFIG_NAME});
-    fi
+    CONFIG_NAME=".bashrc"
+    copy_if_safe "${HOME_DIR}/${CONFIG_NAME}" "${REPO_CONFIG_DIR}/${CONFIG_NAME}"
     ;;
 
   vim)
-    LOCAL_CONFIG_PATH=${HOME_DIR}/.vimrc
-    if [[ -e ${LOCAL_CONFIG_PATH} ]];
-    then
-      echo Copy: $(cp -v ${LOCAL_CONFIG_PATH} ${REPO_CONFIG_DIR}/${CONFIG_NAME});
-    fi
+    CONFIG_NAME=".vimrc"
+    copy_if_safe "${HOME_DIR}/${CONFIG_NAME}" "${REPO_CONFIG_DIR}/${CONFIG_NAME}"
     ;;
 
   jupyter)
-    LOCAL_CONFIG_DIR=${HOME_DIR}/.jupyter
-    if [[ -d ${LOCAL_CONFIG_DIR} ]];
-    then
-      echo Copy:
-      cp -rv ${LOCAL_CONFIG_DIR} ${REPO_CONFIG_DIR}/
+    LOCAL_CONFIG_DIR="${HOME_DIR}/.jupyter"
+    TARGET_CONFIG_DIR="${REPO_CONFIG_DIR}/.jupyter"
+    if [[ -d "${LOCAL_CONFIG_DIR}" ]]; then
+      mkdir -p "${TARGET_CONFIG_DIR}"
+      echo "Copy (excluding secrets/password JSON configs):"
+      if command -v rsync >/dev/null 2>&1; then
+        RSYNC_ARGS=(-av)
+        for pat in "${SECRET_EXCLUDES[@]}"; do
+          RSYNC_ARGS+=(--exclude="${pat}")
+        done
+        rsync "${RSYNC_ARGS[@]}" "${LOCAL_CONFIG_DIR}/" "${TARGET_CONFIG_DIR}/"
+      else
+        # Fallback when rsync is unavailable: only copy known safe config files
+        copy_if_safe "${LOCAL_CONFIG_DIR}/jupyter_notebook_config.py" "${TARGET_CONFIG_DIR}/jupyter_notebook_config.py"
+        if [[ -d "${LOCAL_CONFIG_DIR}/nbconfig" ]]; then
+          mkdir -p "${TARGET_CONFIG_DIR}/nbconfig"
+          copy_if_safe "${LOCAL_CONFIG_DIR}/nbconfig/edit.json" "${TARGET_CONFIG_DIR}/nbconfig/edit.json"
+          copy_if_safe "${LOCAL_CONFIG_DIR}/nbconfig/notebook.json" "${TARGET_CONFIG_DIR}/nbconfig/notebook.json"
+        fi
+      fi
     fi
     ;;
 
   *)
-    echo "$(tput setaf 3)Usage: ${0} zsh|bash|jupyter$(tput sgr0)"
+    echo "Usage: ${0} zsh|bash|vim|jupyter"
     exit 1
     ;;
 
 esac
 
-echo "$(tput setaf 2)Done.$(tput sgr0)"
+echo "Done."
